@@ -3,140 +3,44 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import {
+  computeRackColumns,
+  formatItemCodeAria,
+  formatRackCounter,
   formatRupiahAmount,
+  getRackScaleStyle,
+  heroDotSpanClass,
+  heroGarmentFrontClass,
+  heroGarmentLiftClass,
+  heroGarmentNumClass,
+  heroGarmentSideClass,
+  heroGarmentTabClass,
+  heroGarmentTagClass,
+  isActivateKey,
+  isArrowLeftKey,
+  isArrowRightKey,
+  openShopProductModal,
   parseRupiahAmount,
-  type ProductItem,
-  type SiteSettings,
-} from "../content/site";
+  readNum,
+  readStr,
+  resolveHeroRackFromBlock,
+  scrollRackToElement,
+  UI_ATTRS,
+  useShopBus,
+  type ShopProduct,
+} from "../state/shop-bus";
 
-interface HeroProps {
-  heroConfig: SiteSettings["sections"]["hero"];
-  rackProducts: ProductItem[];
-  onInspectProduct: (product: ProductItem) => void;
-  onAddToBag?: (product: ProductItem, size: string) => void;
+function bind(target: any, field: string): any {
+  let cur = target;
+  for (const part of field.split(".")) {
+    if (cur == null) return undefined;
+    cur = cur[part];
+  }
+  return cur;
 }
 
-interface RackGarmentItemProps {
-  item: ProductItem;
-  isActive: boolean;
-  isLifted: boolean;
-  onHover: () => void;
-  onHoverLeave: () => void;
-  onClick: () => void;
-  innerRef: (el: HTMLDivElement | null) => void;
-}
-
-function RackGarmentItem({
-  item,
-  isActive,
-  isLifted,
-  onHover,
-  onHoverLeave,
-  onClick,
-  innerRef,
-}: RackGarmentItemProps) {
-  return (
-    <div
-      ref={innerRef}
-      onMouseEnter={onHover}
-      onMouseLeave={onHoverLeave}
-      onClick={onClick}
-      role="tab"
-      aria-selected={isActive}
-      aria-label={`${item.name} ${item.number}`}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      className={`relative flex flex-col items-center cursor-pointer select-none min-w-0 transition-opacity duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-        isActive ? "z-20 opacity-100" : "z-10 opacity-70 hover:opacity-90"
-      }`}
-    >
-      <div
-        className={`relative w-full h-[270px] sm:h-[310px] md:h-[350px] flex justify-center items-start overflow-visible transition-transform duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${
-          isLifted ? "-translate-y-6" : "translate-y-0"
-        }`}
-      >
-        {/* Tampak Depan (Front View) */}
-        <div
-          className={`absolute top-0 flex justify-center pointer-events-none origin-top transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-            isActive ? "opacity-100 scale-100" : "opacity-0 scale-90"
-          }`}
-        >
-          <div
-            className="flex justify-center origin-top"
-            style={{
-              transform: `scale(${item.frontScale ?? 1})`,
-              transformOrigin: "top center",
-            }}
-          >
-            <img
-              src={item.rack_img || item.front_img}
-              alt={item.name}
-              className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-xl"
-            />
-          </div>
-        </div>
-
-        {/* Tampak Samping (Side View) */}
-        <div
-          className={`absolute top-0 flex justify-center pointer-events-none origin-top transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-            isActive ? "opacity-0 scale-100" : "opacity-100 scale-90"
-          }`}
-        >
-          <div
-            className="flex justify-center origin-top"
-            style={{
-              transform: `scale(${item.sideScale ?? 1})`,
-              transformOrigin: "top center",
-            }}
-          >
-            <img
-              src={item.side_img || item.front_img}
-              alt={item.name}
-              className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-md"
-            />
-          </div>
-        </div>
-
-        {/* Tag Harga (Hanya pada item aktif/hover, fade-in halus) */}
-        <div
-          className={`absolute top-11 right-1 sm:right-2 z-30 flex items-center pointer-events-none transition-[opacity,transform] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
-            isActive
-              ? "opacity-100 translate-y-0 scale-100"
-              : "opacity-0 translate-y-1 scale-95"
-          }`}
-        >
-          <span className="w-2.5 h-[1px] bg-brand-muted/60" />
-          <span className="px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink bg-white/95 border border-brand-lilac rounded shadow-xs whitespace-nowrap">
-            {item.tag_price || item.price}
-          </span>
-        </div>
-      </div>
-
-      {/* Nomor Indeks (01 - 10) */}
-      <span
-        className={`mt-4 sm:mt-6 text-[11px] font-mono tracking-wider transition-all duration-300 ${
-          isActive
-            ? "text-brand-ink font-bold scale-110"
-            : "text-brand-muted/70 font-normal"
-        }`}
-      >
-        {item.number}
-      </span>
-    </div>
-  );
-}
-
-export function Hero({
-  heroConfig,
-  rackProducts,
-  onInspectProduct,
-}: HeroProps) {
-  const [activeIndex, setActiveIndex] = useState(heroConfig.initial_active_index ?? 4);
+export function Hero({ block }: { section?: any; block?: any }) {
+  const initialIndex = readNum(block?.extra?.initial_active_index, 4);
+  const [activeIndex, setActiveIndex] = useState(initialIndex);
   const [isLifted, setIsLifted] = useState(false);
 
   const railContainerRef = useRef<HTMLDivElement>(null);
@@ -148,10 +52,11 @@ export function Hero({
   const hasDraggedRef = useRef(false);
   const hoverTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  if (rackProducts.length === 0) return null;
-
-  const safeIndex = Math.min(Math.max(0, activeIndex), rackProducts.length - 1);
-  const activeProduct = rackProducts[safeIndex] || rackProducts[0];
+  const bus = useShopBus();
+  const rawItems = Array.isArray(block?.items) ? block.items : [];
+  const rackProducts = resolveHeroRackFromBlock(block, bus.catalogProducts);
+  const safeIndex =
+    rackProducts.length > 0 ? Math.min(Math.max(0, activeIndex), rackProducts.length - 1) : 0;
 
   const clearHoverTimer = () => {
     if (hoverTimerRef.current) {
@@ -160,26 +65,45 @@ export function Hero({
     }
   };
 
+  useEffect(() => {
+    return () => {
+      clearHoverTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    scrollRackToElement(railContainerRef.current, garmentRefs.current[safeIndex] ?? null);
+  }, [safeIndex]);
+
+  if (rackProducts.length === 0) return null;
+
+  const activeProduct = rackProducts[safeIndex] || rackProducts[0];
+  const heroTitleStr = readStr(block?.title);
+  const prevAria = readStr(block?.extra?.prev_aria, UI_ATTRS.defaultPrevAria);
+  const nextAria = readStr(block?.extra?.next_aria, UI_ATTRS.defaultNextAria);
+  const navAria = readStr(block?.extra?.nav_aria, UI_ATTRS.defaultRackNavAria);
+  const counterLabel = formatRackCounter(safeIndex, rackProducts.length);
+  const rackGridColumns = computeRackColumns(rackProducts.length, safeIndex);
+  const activePriceText = formatRupiahAmount(parseRupiahAmount(activeProduct.price));
+
   const stepRack = (delta: number) => {
     clearHoverTimer();
     setIsLifted(false);
-    setActiveIndex((prev) => {
-      return (prev + delta + rackProducts.length) % rackProducts.length;
-    });
+    setActiveIndex((prev) => (prev + delta + rackProducts.length) % rackProducts.length);
   };
 
   const handleRackKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowRight") {
+    if (isArrowRightKey(event)) {
       event.preventDefault();
       stepRack(1);
-    } else if (event.key === "ArrowLeft") {
+    } else if (isArrowLeftKey(event)) {
       event.preventDefault();
       stepRack(-1);
-    } else if (event.key === " " || event.key === "Enter") {
+    } else if (isActivateKey(event)) {
       event.preventDefault();
       clearHoverTimer();
       setIsLifted(true);
-      onInspectProduct(activeProduct);
+      openShopProductModal(activeProduct);
     }
   };
 
@@ -197,36 +121,13 @@ export function Hero({
     clearHoverTimer();
   };
 
-  const handleGarmentClick = (index: number, product: ProductItem) => {
+  const handleGarmentClick = (index: number, product: ShopProduct) => {
     if (hasDraggedRef.current) return;
     clearHoverTimer();
-
     setActiveIndex(index);
     setIsLifted(true);
-    onInspectProduct(product);
+    openShopProductModal(product);
   };
-
-  useEffect(() => {
-    return () => {
-      clearHoverTimer();
-    };
-  }, []);
-
-  useEffect(() => {
-    const el = garmentRefs.current[safeIndex];
-    if (el && railContainerRef.current) {
-      const container = railContainerRef.current;
-      if (container.scrollWidth > container.clientWidth) {
-        const elLeft = el.offsetLeft;
-        const elWidth = el.offsetWidth;
-        const containerWidth = container.offsetWidth;
-        container.scrollTo({
-          left: elLeft - containerWidth / 2 + elWidth / 2,
-          behavior: "smooth",
-        });
-      }
-    }
-  }, [safeIndex]);
 
   const handleContainerMouseDown = (e: MouseEvent<HTMLDivElement>) => {
     if (!railContainerRef.current) return;
@@ -279,35 +180,33 @@ export function Hero({
   return (
     <section
       id="rack"
-      className="relative pt-10 pb-16 sm:pt-14 sm:pb-24 border-b border-brand-lilac bg-gradient-to-b from-brand-lilac from-0% via-brand-lilac-soft/55 via-24% to-brand-bg to-42% select-none"
+      className="relative pt-10 pb-16 sm:pt-14 sm:pb-24 border-b border-[#DFCCFF] bg-gradient-to-b from-[#DFCCFF] from-0% via-[#EFE5FF]/55 via-24% to-[#FAF7FF] to-42% select-none"
       onKeyDown={handleRackKeyDown}
       tabIndex={0}
-      aria-label={heroConfig.title}
+      aria-label={heroTitleStr}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Centered Editorial Header di atas area brand-lilac */}
+        {/* Centered Editorial Header */}
         <div className="text-center max-w-2xl mx-auto space-y-2.5 mb-10 sm:mb-14" data-hero-reveal>
-          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.2em] uppercase text-brand-ink/80">
-            {heroConfig.kicker}
+          <p className="text-[11px] sm:text-xs font-semibold tracking-[0.2em] uppercase text-[#241734]/80">
+            {bind(block, "subtitle")}
           </p>
-          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] font-extrabold tracking-[-0.03em] text-brand-ink leading-[1.05]">
-            {heroConfig.title}
+          <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-[4.25rem] font-extrabold tracking-[-0.03em] text-[#241734] leading-[1.05]">
+            {bind(block, "title")}
           </h1>
-          <p className="text-sm sm:text-base text-brand-ink/85 leading-relaxed max-w-lg mx-auto pt-1">
-            {heroConfig.subtitle}
+          <p className="text-sm sm:text-base text-[#241734]/85 leading-relaxed max-w-lg mx-auto pt-1">
+            {bind(block, "description")}
           </p>
         </div>
 
-        {/* The Clothes Rail Container di atas area netral brand-bg */}
+        {/* Clothes Rail Container */}
         <div className="relative w-full max-w-7xl mx-auto">
-          <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.16em] uppercase text-brand-muted px-2 mb-3">
-            <span>{heroConfig.rail_meta_left}</span>
-            <span className="font-bold text-brand-ink">
-              {String(safeIndex + 1).padStart(2, "0")} / {String(rackProducts.length).padStart(2, "0")}
-            </span>
+          <div className="flex items-center justify-between text-[11px] font-semibold tracking-[0.16em] uppercase text-[#6B5B7B] px-2 mb-3">
+            <span>{bind(block, "extra.rail_meta_left")}</span>
+            <span className="font-bold text-[#241734]">{counterLabel}</span>
           </div>
 
-          {/* Batang Rel Gantungan Atas (Wooden Rail Bar) */}
+          {/* Wooden Rail Bar */}
           <div className="relative w-full z-20">
             <div
               aria-hidden="true"
@@ -323,11 +222,11 @@ export function Hero({
             />
           </div>
 
-          {/* Kontainer Dynamic Grid untuk Semua Hanger */}
+          {/* Dynamic Grid for Hangers */}
           <div
             ref={railContainerRef}
             role="tablist"
-            aria-label={heroConfig.title}
+            aria-label={heroTitleStr}
             onMouseDown={handleContainerMouseDown}
             onMouseMove={handleContainerMouseMove}
             onMouseUp={handleContainerMouseUp}
@@ -342,80 +241,128 @@ export function Hero({
           >
             <div
               className="grid w-full min-w-[760px] md:min-w-0 items-start gap-2 sm:gap-3 transition-[grid-template-columns] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              style={{
-                gridTemplateColumns: rackProducts
-                  .map((_, i) => (i === safeIndex ? "2.75fr" : "1fr"))
-                  .join(" "),
-              }}
+              style={{ gridTemplateColumns: rackGridColumns }}
             >
-              {rackProducts.map((product, index) => {
+              {rawItems.map((item: any, index: number) => {
+                const product = rackProducts[index];
+                if (!product) return null;
                 const isActive = index === safeIndex;
+                const itemLifted = isActive && isLifted;
+                const itemAria = formatItemCodeAria(product.name, product.number);
+                const frontScaleStyle = getRackScaleStyle(product.frontScale);
+                const sideScaleStyle = getRackScaleStyle(product.sideScale);
 
                 return (
-                  <RackGarmentItem
-                    key={product.id}
-                    item={product}
-                    isActive={isActive}
-                    isLifted={isActive && isLifted}
-                    onHover={() => handleGarmentHover(index)}
-                    onHoverLeave={handleGarmentHoverLeave}
-                    onClick={() => handleGarmentClick(index, product)}
-                    innerRef={(el) => {
+                  <div
+                    key={product.id || index}
+                    ref={(el) => {
                       garmentRefs.current[index] = el;
                     }}
-                  />
+                    onMouseEnter={() => handleGarmentHover(index)}
+                    onMouseLeave={handleGarmentHoverLeave}
+                    onClick={() => handleGarmentClick(index, product)}
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={itemAria}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (isActivateKey(e)) {
+                        e.preventDefault();
+                        handleGarmentClick(index, product);
+                      }
+                    }}
+                    className={heroGarmentTabClass(isActive)}
+                  >
+                    <div className={heroGarmentLiftClass(itemLifted)}>
+                      <div className={heroGarmentFrontClass(isActive)}>
+                        <div className="flex justify-center origin-top" style={frontScaleStyle}>
+                          <img
+                            src={bind(item, "icon")}
+                            alt={product.name}
+                            className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-xl"
+                          />
+                        </div>
+                      </div>
+
+                      <div className={heroGarmentSideClass(isActive)}>
+                        <div className="flex justify-center origin-top" style={sideScaleStyle}>
+                          <img
+                            src={product.sideImg}
+                            alt={product.name}
+                            className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-md"
+                          />
+                        </div>
+                      </div>
+
+                      <div className={heroGarmentTagClass(isActive)}>
+                        <span className="w-2.5 h-[1px] bg-[#6B5B7B]/60" />
+                        <span className="px-1.5 py-0.5 text-[10px] font-semibold text-[#241734] bg-white/95 border border-[#DFCCFF] rounded shadow-xs whitespace-nowrap">
+                          {bind(item, "description")}
+                        </span>
+                      </div>
+                    </div>
+
+                    <span className={heroGarmentNumClass(isActive)}>{product.number}</span>
+                  </div>
                 );
               })}
             </div>
           </div>
 
           {/* Bottom Action & Control Bar */}
-          <div className="mt-6 pt-6 border-t border-brand-lilac flex flex-col items-center gap-4">
-            <div className="w-full flex items-center justify-between text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-brand-muted px-2">
-              <span className="hidden md:inline">{heroConfig.helper_desktop}</span>
-              <span className="md:hidden">{heroConfig.helper_mobile}</span>
-              <span className="hidden sm:inline">{heroConfig.helper_keys}</span>
+          <div className="mt-6 pt-6 border-t border-[#DFCCFF] flex flex-col items-center gap-4">
+            <div className="w-full flex items-center justify-between text-[10px] sm:text-[11px] font-semibold tracking-[0.14em] uppercase text-[#6B5B7B] px-2">
+              <span className="hidden md:inline">{bind(block, "extra.helper_desktop")}</span>
+              <span className="md:hidden">{bind(block, "extra.helper_mobile")}</span>
+              <span className="hidden sm:inline">{bind(block, "extra.helper_keys")}</span>
             </div>
 
             <div className="flex items-center justify-center gap-5 sm:gap-8 w-full max-w-xl">
               <button
                 type="button"
                 onClick={() => stepRack(-1)}
-                aria-label="Sebelumnya"
-                className="w-11 h-11 rounded-full bg-white border border-brand-ink/25 text-brand-ink flex items-center justify-center hover:bg-brand-ink hover:text-brand-lilac-soft transition-colors shrink-0"
+                aria-label={prevAria}
+                className="w-11 h-11 rounded-full bg-white border border-[#241734]/25 text-[#241734] flex items-center justify-center hover:bg-[#241734] hover:text-[#EFE5FF] transition-colors shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
 
               <div className="text-center min-w-[180px] sm:min-w-[280px]">
-                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-brand-muted flex items-center justify-center gap-1.5">
+                <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-[#6B5B7B] flex items-center justify-center gap-1.5">
                   <span>{activeProduct.category}</span>
                   <span aria-hidden="true">·</span>
                   <span>{activeProduct.colorway}</span>
                 </p>
                 <div className="flex flex-wrap items-baseline justify-center gap-1.5 sm:gap-2 mt-0.5">
-                  <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-brand-ink">
-                    {activeProduct.name}
-                  </h2>
-                  <span className="font-semibold text-brand-muted text-base sm:text-xl">
-                    {formatRupiahAmount(parseRupiahAmount(activeProduct.price))}
+                  {rawItems.map((item: any, idx: number) =>
+                    idx === safeIndex ? (
+                      <h2
+                        key={item?.order ?? idx}
+                        className="text-lg sm:text-2xl font-extrabold tracking-tight text-[#241734]"
+                      >
+                        {bind(item, "title")}
+                      </h2>
+                    ) : null,
+                  )}
+                  <span className="font-semibold text-[#6B5B7B] text-base sm:text-xl">
+                    {activePriceText}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-center gap-3">
                   <button
                     type="button"
-                    onClick={() => onInspectProduct(activeProduct)}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-xs font-bold tracking-[0.14em] uppercase text-brand-ink hover:text-brand-pink-dark transition-colors group"
+                    onClick={() => openShopProductModal(activeProduct)}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-2 text-xs font-bold tracking-[0.14em] uppercase text-[#241734] hover:text-[#D6458B] transition-colors group"
                   >
-                    <span className="border-b border-brand-ink/40 group-hover:border-brand-pink-dark pb-0.5">
-                      {heroConfig.inspect_cta}
+                    <span className="border-b border-[#241734]/40 group-hover:border-[#D6458B] pb-0.5">
+                      {bind(block, "extra.inspect_cta")}
                     </span>
                     <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2} aria-hidden="true" />
                   </button>
 
                   {isLifted && (
-                    <span className="text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full bg-brand-lilac-soft text-brand-ink border border-brand-lilac">
-                      {heroConfig.lifted_badge}
+                    <span className="text-[10px] uppercase tracking-wider font-semibold px-2.5 py-0.5 rounded-full bg-[#EFE5FF] text-[#241734] border border-[#DFCCFF]">
+                      {bind(block, "extra.lifted_badge")}
                     </span>
                   )}
                 </div>
@@ -424,22 +371,23 @@ export function Hero({
               <button
                 type="button"
                 onClick={() => stepRack(1)}
-                aria-label="Berikutnya"
-                className="w-11 h-11 rounded-full bg-white border border-brand-ink/25 text-brand-ink flex items-center justify-center hover:bg-brand-ink hover:text-brand-lilac-soft transition-colors shrink-0"
+                aria-label={nextAria}
+                className="w-11 h-11 rounded-full bg-white border border-[#241734]/25 text-[#241734] flex items-center justify-center hover:bg-[#241734] hover:text-[#EFE5FF] transition-colors shrink-0"
               >
                 <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
 
-            {/* 10 Pagination Dots with 44px vertical touch area */}
-            <div className="flex items-center gap-0.5" aria-label="Navigasi pakaian">
+            {/* 10 Pagination Dots */}
+            <div className="flex items-center gap-0.5" aria-label={navAria}>
               {rackProducts.map((item, dotIdx) => {
                 const isDotActive = dotIdx === safeIndex;
+                const dotAria = formatItemCodeAria(item.name, item.number);
                 return (
                   <button
-                    key={item.id}
+                    key={item.id || dotIdx}
                     type="button"
-                    aria-label={`${item.name} ${item.number}`}
+                    aria-label={dotAria}
                     onClick={() => {
                       clearHoverTimer();
                       setIsLifted(false);
@@ -447,13 +395,7 @@ export function Hero({
                     }}
                     className="min-h-[44px] min-w-[28px] flex items-center justify-center group"
                   >
-                    <span
-                      className={`block transition-all duration-300 rounded-full ${
-                        isDotActive
-                          ? "w-2.5 h-2.5 bg-brand-ink scale-110"
-                          : "w-1.5 h-1.5 bg-brand-ink/25 group-hover:bg-brand-pink-dark"
-                      }`}
-                    />
+                    <span className={heroDotSpanClass(isDotActive)} />
                   </button>
                 );
               })}

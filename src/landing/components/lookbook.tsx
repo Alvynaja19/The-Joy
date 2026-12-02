@@ -1,55 +1,63 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Check } from "lucide-react";
 import {
+  addToShopBag,
+  defaultSizeOf,
+  formatLookSummary,
   formatRupiahAmount,
+  lookTabBtnClass,
+  openShopProductModal,
   parseRupiahAmount,
-  type ProductItem,
-  type SiteSettings,
-} from "../content/site";
+  readStr,
+  resolveLookPiecesForIndex,
+  useShopBus,
+} from "../state/shop-bus";
 
-interface LookbookProps {
-  lookbookConfig: SiteSettings["sections"]["lookbook"];
-  allProducts: ProductItem[];
-  onInspectProduct: (product: ProductItem) => void;
-  onAddToBag: (product: ProductItem, size: string) => void;
+function bind(target: any, field: string): any {
+  let cur = target;
+  for (const part of field.split(".")) {
+    if (cur == null) return undefined;
+    cur = cur[part];
+  }
+  return cur;
 }
 
-export function Lookbook({
-  lookbookConfig,
-  allProducts,
-  onInspectProduct,
-  onAddToBag,
-}: LookbookProps) {
+export function Lookbook({ block }: { section?: any; block?: any }) {
   const [activeLookIdx, setActiveLookIdx] = useState(0);
-  const [addedLookId, setAddedLookId] = useState<string | null>(null);
+  const [addedLookIdx, setAddedLookIdx] = useState<number | null>(null);
+  const bus = useShopBus();
 
-  const looks = lookbookConfig.looks;
-  if (looks.length === 0) return null;
+  const items = Array.isArray(block?.items) ? block.items : [];
+  if (items.length === 0) return null;
 
-  const activeLook = looks[activeLookIdx] || looks[0];
-  const lookPieces = activeLook.product_ids
-    .map((id) => allProducts.find((p) => p.id === id))
-    .filter((p): p is ProductItem => Boolean(p));
-
+  const safeLookIdx = Math.min(Math.max(0, activeLookIdx), items.length - 1);
+  const lookLabels = items.map((it: any) => readStr(it?.title));
+  const lookPieces = resolveLookPiecesForIndex(block, safeLookIdx, bus.catalogProducts);
   const totalLookPrice = lookPieces.reduce(
     (acc, p) => acc + parseRupiahAmount(p.price),
-    0
+    0,
   );
+  const summaryText = formatLookSummary(lookPieces.length, totalLookPrice);
+  const isCurrentLookAdded = addedLookIdx === safeLookIdx;
 
   const handleAddFullLook = () => {
     lookPieces.forEach((piece) => {
-      onAddToBag(piece, piece.sizes[1] || piece.sizes[0] || "M");
+      addToShopBag(piece, defaultSizeOf(piece));
     });
-    setAddedLookId(activeLook.id);
+    const addedAt = safeLookIdx;
+    setAddedLookIdx(addedAt);
     window.setTimeout(() => {
-      setAddedLookId((curr) => (curr === activeLook.id ? null : curr));
+      setAddedLookIdx((curr) => (curr === addedAt ? null : curr));
     }, 1600);
   };
 
   return (
-    <section id="lookbook" className="py-16 sm:py-24 bg-brand-lilac-soft/55 border-b border-brand-lilac">
+    <section
+      id="lookbook"
+      className="py-16 sm:py-24 bg-[#EFE5FF]/55 border-b border-[#DFCCFF]"
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div
           className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start"
@@ -59,118 +67,120 @@ export function Lookbook({
           <div className="lg:col-span-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                {looks.map((look, idx) => {
-                  const selected = idx === activeLookIdx;
+                {items.map((item: any, idx: number) => {
+                  const selected = idx === safeLookIdx;
                   return (
                     <button
-                      key={look.id}
+                      key={item?.order ?? idx}
                       type="button"
                       onClick={() => setActiveLookIdx(idx)}
                       aria-pressed={selected}
-                      className={`min-h-[44px] px-4 py-2 text-xs font-semibold tracking-[0.06em] rounded-full border transition-colors ${
-                        selected
-                          ? "bg-brand-ink text-white border-brand-ink hover:bg-brand-pink-dark hover:border-brand-pink-dark"
-                          : "bg-white text-brand-muted border-brand-ink/20 hover:text-brand-ink hover:border-brand-ink"
-                      }`}
+                      className={lookTabBtnClass(selected)}
                     >
-                      <span>{look.label}</span>
+                      <span>{bind(item, "title")}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <div className="rounded-2xl overflow-hidden bg-white border border-brand-lilac aspect-[4/5]">
-              <img
-                src={activeLook.image}
-                alt={activeLook.label}
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <p className="text-sm text-brand-muted">{activeLook.caption}</p>
+            {items.map((item: any, idx: number) =>
+              idx === safeLookIdx ? (
+                <Fragment key={item?.order ?? idx}>
+                  <div className="rounded-2xl overflow-hidden bg-white border border-[#DFCCFF] aspect-[4/5]">
+                    <img
+                      src={bind(item, "icon")}
+                      alt={lookLabels[idx]}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <p className="text-sm text-[#6B5B7B]">{bind(item, "description")}</p>
+                </Fragment>
+              ) : null,
+            )}
           </div>
 
           {/* Right: Breakdown List of Pieces */}
           <div className="lg:col-span-6 lg:pt-8 space-y-6">
             <div>
-              <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.16em] uppercase text-brand-muted">
-                <span>{lookbookConfig.index_label}</span>
+              <div className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#6B5B7B]">
+                <span>{bind(block, "extra.index_label")}</span>
                 <span aria-hidden="true">/</span>
-                <span>{lookbookConfig.kicker}</span>
+                <span>{bind(block, "subtitle")}</span>
               </div>
-              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-brand-ink">
-                {lookbookConfig.title}
+              <h2 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-[#241734]">
+                {bind(block, "title")}
               </h2>
-              <p className="mt-3 text-base text-brand-muted leading-relaxed">
-                {lookbookConfig.description}
+              <p className="mt-3 text-base text-[#6B5B7B] leading-relaxed">
+                {bind(block, "description")}
               </p>
             </div>
 
             <div className="space-y-3 pt-2">
-              {lookPieces.map((piece) => (
-                <div
-                  key={piece.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-white border border-brand-lilac"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-20 shrink-0 rounded-lg overflow-hidden bg-white p-1 border border-brand-lilac/60">
-                      <img
-                        src={piece.front_img}
-                        alt={piece.name}
-                        className="w-full h-full object-contain"
-                      />
+              {lookPieces.map((piece) => {
+                const pieceThumb = piece.catalogImg || piece.frontImg;
+                const piecePriceText = formatRupiahAmount(parseRupiahAmount(piece.price));
+                const pieceSize = defaultSizeOf(piece);
+                return (
+                  <div
+                    key={piece.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-white border border-[#DFCCFF]"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-16 h-20 shrink-0 rounded-lg overflow-hidden bg-white p-1 border border-[#DFCCFF]/60">
+                        <img
+                          src={pieceThumb}
+                          alt={piece.name}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div>
+                        <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#6B5B7B]">
+                          {piece.category}
+                        </p>
+                        <h3 className="text-base font-bold text-[#241734] line-clamp-2">
+                          {piece.name}
+                        </h3>
+                        <p className="text-sm font-semibold text-[#241734]">{piecePriceText}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-brand-muted">
-                        {piece.category}
-                      </p>
-                      <h3 className="text-base font-bold text-brand-ink line-clamp-2">
-                        {piece.name}
-                      </h3>
-                      <p className="text-sm font-semibold text-brand-ink">
-                        {formatRupiahAmount(parseRupiahAmount(piece.price))}
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onInspectProduct(piece)}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-semibold text-brand-ink bg-brand-bg border border-brand-ink/20 rounded-lg hover:bg-brand-lilac-soft transition-colors"
-                    >
-                      <span>{lookbookConfig.detail_button_label}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onAddToBag(piece, piece.sizes[1] || piece.sizes[0] || "M")}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-semibold text-white bg-brand-ink rounded-lg hover:bg-brand-pink-dark transition-colors"
-                    >
-                      <span>{lookbookConfig.add_button_label}</span>
-                    </button>
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openShopProductModal(piece)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-semibold text-[#241734] bg-[#FAF7FF] border border-[#241734]/20 rounded-lg hover:bg-[#EFE5FF] transition-colors"
+                      >
+                        <span>{bind(block, "extra.detail_button_label")}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => addToShopBag(piece, pieceSize)}
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] px-4 py-2 text-xs font-semibold text-white bg-[#241734] rounded-lg hover:bg-[#D6458B] transition-colors"
+                      >
+                        <span>{bind(block, "extra.add_button_label")}</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <div className="pt-2">
               <button
                 type="button"
                 onClick={handleAddFullLook}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3.5 text-sm font-semibold text-white bg-brand-ink rounded-full hover:bg-brand-pink-dark transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] px-7 py-3.5 text-sm font-semibold text-white bg-[#241734] rounded-full hover:bg-[#D6458B] transition-colors"
               >
-                {addedLookId === activeLook.id ? (
+                {isCurrentLookAdded ? (
                   <>
                     <Check className="w-4 h-4" strokeWidth={2} aria-hidden="true" />
-                    <span>{lookbookConfig.added_full_look_label}</span>
+                    <span>{bind(block, "extra.added_full_look_label")}</span>
                   </>
                 ) : (
                   <>
-                    <span>{lookbookConfig.add_full_look_label}</span>
-                    <span>
-                      ({lookPieces.length}) · {formatRupiahAmount(totalLookPrice)}
-                    </span>
+                    <span>{bind(block, "extra.add_full_look_label")}</span>
+                    <span>{summaryText}</span>
                   </>
                 )}
               </button>

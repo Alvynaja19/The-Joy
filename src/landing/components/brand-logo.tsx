@@ -1,42 +1,26 @@
 "use client";
 
+import type { ReactNode } from "react";
+import { getBrandLogoClasses, UI_ATTRS } from "../state/shop-bus";
+
 export interface BrandLogoProps {
-  /** Nama brand dari content.json */
-  brandName: string;
-  /**
-   * Pilihan warna logo sesuai latar belakang:
-   * - "pink-dark": menggunakan text-brand-pink-dark (#D6458B) untuk latar terang (Navbar)
-   * - "pink": menggunakan text-brand-pink (#F068A8) untuk latar gelap (Footer)
-   */
-  tone?: "pink-dark" | "pink";
-  /** Ukuran teks logo */
-  size?: "sm" | "md" | "lg";
-  /** Kelas tambahan opsional */
+  onDark?: boolean;
+  size?: 0 | 1 | 2;
   className?: string;
+  children?: ReactNode;
 }
 
-const SIZE_CLASSES: Record<NonNullable<BrandLogoProps["size"]>, string> = {
-  sm: "text-lg sm:text-xl",
-  md: "text-[22px] sm:text-[26px]",
-  lg: "text-3xl sm:text-4xl",
-};
-
 export function BrandLogo({
-  brandName,
-  tone = "pink-dark",
-  size = "md",
+  onDark = false,
+  size = 1,
   className = "",
+  children,
 }: BrandLogoProps) {
-  const toneClass =
-    tone === "pink" ? "text-brand-pink" : "text-brand-pink-dark";
+  const logoClass = getBrandLogoClasses(onDark, size, className);
 
   return (
-    <span
-      style={{ fontFamily: '"Josefin Sans", "Manrope", sans-serif' }}
-      className={`hey-joey-logo-font ${toneClass} ${SIZE_CLASSES[size]} inline-flex items-baseline font-light uppercase tracking-[0.28em] leading-none pt-[0.2em] select-none whitespace-nowrap ${className}`.trim()}
-    >
+    <span className={logoClass}>
       <span className="relative inline-block">
-        {/* Garis aksen miring kecil tepat di atas tiang kiri huruf pertama */}
         <svg
           aria-hidden="true"
           viewBox="0 0 12 10"
@@ -50,10 +34,10 @@ export function BrandLogo({
             y2="1"
             stroke="currentColor"
             strokeWidth="1.6"
-            strokeLinecap="round"
+            strokeLinecap={UI_ATTRS.svgRound}
           />
         </svg>
-        <span>{brandName}</span>
+        {children}
       </span>
     </span>
   );

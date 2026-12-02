@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import contentData from "../../data/content.json";
+import site from "../landing/content/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: contentData.site_settings.meta.title,
-  description: contentData.site_settings.meta.description,
+  title: site.pages?.[0]?.title ?? site.name,
+  description: site.description,
 };
 
 export const viewport: Viewport = {
@@ -20,7 +20,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="antialiased min-h-screen bg-brand-bg text-brand-ink">
+      <body className="antialiased min-h-screen bg-[#FAF7FF] text-[#241734]">
         {children}
       </body>
     </html>
