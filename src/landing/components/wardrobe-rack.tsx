@@ -1,18 +1,10 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { motion } from "framer-motion";
 import contentData from "../data/content.json";
 import type { ProductItem } from "../content/site";
 
 export type ClothItem = ProductItem;
-
-export const fluidSpring = {
-  type: "spring" as const,
-  stiffness: 170,
-  damping: 24,
-  mass: 1.1,
-};
 
 interface WardrobeItemProps {
   item: ClothItem;
@@ -25,51 +17,41 @@ interface WardrobeItemProps {
 
 function WardrobeItem({ item, isActive, isLifted, onHover, onHoverLeave, onClick }: WardrobeItemProps) {
   return (
-    <motion.div
+    <div
       onMouseEnter={onHover}
       onMouseLeave={onHoverLeave}
       onClick={onClick}
-      initial={false}
-      animate={{ width: isActive ? 265 : 72 }}
-      transition={fluidSpring}
-      className="relative flex flex-col items-center cursor-pointer origin-top select-none shrink-0"
+      style={{ width: isActive ? 265 : 72 }}
+      className="relative flex flex-col items-center cursor-pointer origin-top select-none shrink-0 transition-[width] duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none"
     >
-      <motion.div
-        animate={{ y: isLifted ? -24 : 0 }}
-        transition={fluidSpring}
-        className="relative w-full h-[350px] flex justify-center items-start"
+      <div
+        className={`relative w-full h-[350px] flex justify-center items-start transition-transform duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${
+          isLifted ? "-translate-y-6" : "translate-y-0"
+        }`}
       >
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 1 : 0,
-            scale: isActive ? 1 : 0.9,
-          }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute top-0 flex justify-center pointer-events-none"
+        <div
+          className={`absolute top-0 flex justify-center pointer-events-none transition-[opacity,transform] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isActive ? "opacity-100 scale-100" : "opacity-0 scale-90"
+          }`}
         >
           <img
             src={item.front_img}
             alt={item.name}
             className="h-[340px] w-auto max-w-none object-contain drop-shadow-xl"
           />
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 0 : 1,
-            scale: isActive ? 0.9 : 1,
-          }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-          className="absolute top-0 flex justify-center pointer-events-none"
+        <div
+          className={`absolute top-0 flex justify-center pointer-events-none transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+            isActive ? "opacity-0 scale-90" : "opacity-100 scale-100"
+          }`}
         >
           <img
             src={item.side_img || item.front_img}
             alt={item.name}
             className="h-[340px] w-auto max-w-none object-contain drop-shadow-md"
           />
-        </motion.div>
+        </div>
 
         <div
           className={`absolute top-12 z-20 flex items-center pointer-events-none transition-all duration-300 ${
@@ -81,7 +63,7 @@ function WardrobeItem({ item, isActive, isLifted, onHover, onHoverLeave, onClick
             {item.tag_price || item.price}
           </span>
         </div>
-      </motion.div>
+      </div>
 
       <span
         className={`mt-6 text-[11px] font-mono transition-colors duration-300 ${
@@ -90,7 +72,7 @@ function WardrobeItem({ item, isActive, isLifted, onHover, onHoverLeave, onClick
       >
         {item.number}
       </span>
-    </motion.div>
+    </div>
   );
 }
 

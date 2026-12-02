@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
-import { motion } from "framer-motion";
 import {
   formatRupiahAmount,
   parseRupiahAmount,
@@ -16,13 +15,6 @@ interface HeroProps {
   onInspectProduct: (product: ProductItem) => void;
   onAddToBag?: (product: ProductItem, size: string) => void;
 }
-
-const fluidSpring = {
-  type: "spring" as const,
-  stiffness: 170,
-  damping: 24,
-  mass: 1.1,
-};
 
 interface RackGarmentItemProps {
   item: ProductItem;
@@ -63,20 +55,16 @@ function RackGarmentItem({
         isActive ? "z-20 opacity-100" : "z-10 opacity-70 hover:opacity-90"
       }`}
     >
-      <motion.div
-        animate={{ y: isLifted ? -24 : 0 }}
-        transition={fluidSpring}
-        className="relative w-full h-[270px] sm:h-[310px] md:h-[350px] flex justify-center items-start overflow-visible"
+      <div
+        className={`relative w-full h-[270px] sm:h-[310px] md:h-[350px] flex justify-center items-start overflow-visible transition-transform duration-500 ease-[cubic-bezier(0.34,1.3,0.64,1)] motion-reduce:transition-none ${
+          isLifted ? "-translate-y-6" : "translate-y-0"
+        }`}
       >
         {/* Tampak Depan (Front View) */}
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 1 : 0,
-            scale: isActive ? 1 : 0.9,
-          }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute top-0 flex justify-center pointer-events-none origin-top"
+        <div
+          className={`absolute top-0 flex justify-center pointer-events-none origin-top transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isActive ? "opacity-100 scale-100" : "opacity-0 scale-90"
+          }`}
         >
           <div
             className="flex justify-center origin-top"
@@ -91,17 +79,13 @@ function RackGarmentItem({
               className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-xl"
             />
           </div>
-        </motion.div>
+        </div>
 
         {/* Tampak Samping (Side View) */}
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 0 : 1,
-            scale: isActive ? 1 : 0.9,
-          }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute top-0 flex justify-center pointer-events-none origin-top"
+        <div
+          className={`absolute top-0 flex justify-center pointer-events-none origin-top transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isActive ? "opacity-0 scale-100" : "opacity-100 scale-90"
+          }`}
         >
           <div
             className="flex justify-center origin-top"
@@ -116,25 +100,22 @@ function RackGarmentItem({
               className="h-[260px] sm:h-[300px] md:h-[340px] w-auto max-w-none object-contain object-top origin-top drop-shadow-md"
             />
           </div>
-        </motion.div>
+        </div>
 
         {/* Tag Harga (Hanya pada item aktif/hover, fade-in halus) */}
-        <motion.div
-          initial={false}
-          animate={{
-            opacity: isActive ? 1 : 0,
-            y: isActive ? 0 : 4,
-            scale: isActive ? 1 : 0.95,
-          }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="absolute top-11 right-1 sm:right-2 z-30 flex items-center pointer-events-none"
+        <div
+          className={`absolute top-11 right-1 sm:right-2 z-30 flex items-center pointer-events-none transition-[opacity,transform] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+            isActive
+              ? "opacity-100 translate-y-0 scale-100"
+              : "opacity-0 translate-y-1 scale-95"
+          }`}
         >
           <span className="w-2.5 h-[1px] bg-brand-muted/60" />
           <span className="px-1.5 py-0.5 text-[10px] font-semibold text-brand-ink bg-white/95 border border-brand-lilac rounded shadow-xs whitespace-nowrap">
             {item.tag_price || item.price}
           </span>
-        </motion.div>
-      </motion.div>
+        </div>
+      </div>
 
       {/* Nomor Indeks (01 - 10) */}
       <span
